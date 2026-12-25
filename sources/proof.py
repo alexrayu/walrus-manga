@@ -1,4 +1,4 @@
-"""Renders the sample sheet: proof.py <Regular.ttf> <Bold.ttf> <out.png>"""
+"""Renders the sample sheet: proof.py <folder with the fonts> <out.png>"""
 import sys, uharfbuzz as hb
 from PIL import Image, ImageDraw, ImageFont
 S = 3
@@ -26,16 +26,18 @@ class Font:
             for r in sorted(rings, key=lambda r: -abs(area(r))):
                 d.polygon([(x+(p.x_offset+q[0])*k, y-(p.y_offset+q[1])*k) for q in r], fill="black" if area(r)*big > 0 else "white")
             x += p.x_advance*k
-regular, bold = Font(sys.argv[1]), Font(sys.argv[2])
-BALLOONS = [(regular, ["WAIT...", "I KNOW THAT", "VOICE! YOU'RE", "SUPPOSED TO", "BE DEAD?!"]), (regular, ["IF I'M RIGHT,", "THE WHOLE CITY", "WILL BE GONE", "BY MIDNIGHT."]),
+regular, italic, bold, bold_italic = (Font(f"{sys.argv[1]}/WalrusManga-{s}.ttf") for s in ("Regular", "Italic", "Bold", "BoldItalic"))
+BALLOONS = [(regular, ["WAIT...", "I KNOW THAT", "VOICE! YOU'RE", "SUPPOSED TO", "BE DEAD?!"]), (italic, ["IF I'M RIGHT,", "THE WHOLE CITY", "WILL BE GONE", "BY MIDNIGHT."]),
             (bold, ["NOOOO!", "GET BACK", "HERE!!"]), (regular, ["¿QUÉ HACES", "AQUÍ, NIÑO?", "¡CORRE!"]), (regular, ["ПОДОЖДИ...", "Я ЗНАЮ ЭТОТ", "ГОЛОС! ТЫ ЖЕ", "ДОЛЖЕН БЫТЬ", "МЁРТВ?!"]),
             (regular, ["ȘI ACUM? ÎNȚELEGI", "CE-AI FĂCUT?", "ŻÓŁĆ, ŐRÜLT,", "ČÍŽEK, GRÖẞE"])]
 ROWS = ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЄҐ", "ÀÁÂÃÄÅÆÇÈÉÊËŒØÐÞẞĐŁŐŰȘȚĂĞĄĘŻŮĪ", "0123456789 .,:;!?¿¡'\"-–—…()[]«»“”", "/&*+=<>_|~•·°#%$£€¥@♥♪"]
-W, H = 400, 270; im = Image.new("RGB", (W*3*S, (H*2+len(ROWS)*62+140)*S), "white"); d = ImageDraw.Draw(im)
+STYLES = ["ITALIC: THE QUICK BROWN FOX 0123 ЖЩЮ", "BOLD: THE QUICK BROWN FOX 0123 ЖЩЮ", "BOLD ITALIC: THE QUICK BROWN FOX 0123 ЖЩЮ"]
+W, H = 400, 270; im = Image.new("RGB", (W*3*S, (H*2+(len(ROWS)+2)*62+140)*S), "white"); d = ImageDraw.Draw(im)
 for i, (f, lines) in enumerate(BALLOONS):
     x, y = i % 3*W*S, i//3*H*S
     d.ellipse((x+15*S, y+14*S, x+(W-15)*S, y+(H-6)*S), outline="black", width=3*S)
     for n, l in enumerate(lines): f.draw(im, l, x+W/2*S, y+(H/2+14+(n-(len(lines)-1)/2)*31)*S, 21*S)
-for n, l in enumerate(ROWS + ["THE QUICK BROWN FOX JUMPS! 0123456789 ЖЩЮ"]):
-    (bold if n == len(ROWS) else regular).draw(im, l, 25*S, (2*H+70+n*62)*S, 34*S, False)
-im.resize((im.width//2, im.height//2), Image.LANCZOS).save(sys.argv[3])
+for n, l in enumerate(ROWS + STYLES):
+    f = [italic, bold, bold_italic][n-len(ROWS)] if n >= len(ROWS) else regular
+    f.draw(im, l, 25*S, (2*H+70+n*62)*S, 34*S, False)
+im.resize((im.width//2, im.height//2), Image.LANCZOS).save(sys.argv[2])

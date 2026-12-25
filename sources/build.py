@@ -1,4 +1,4 @@
-"""Builds Walrus Manga from pen paths: build.py <Regular|Bold> <out.ttf>"""
+"""Builds Walrus Manga from pen paths: build.py <Regular|Italic|Bold|BoldItalic> <out.ttf>"""
 import sys, math, random
 import numpy as np
 from shapely.geometry import MultiPoint, Polygon
@@ -9,9 +9,10 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 
 NAME, STYLE, OUT = "Walrus Manga", sys.argv[1], sys.argv[2]
-BOLD = STYLE == "Bold"
+BOLD, ITALIC = STYLE.startswith("Bold"), STYLE.endswith("Italic")
 CAP, BASE = 6.25, 38          # skeleton unit, height of the pen center on the baseline
-SLANT = math.tan(math.radians(6))
+ANGLE = 9 if ITALIC else 0
+SLANT = math.tan(math.radians(ANGLE))
 NIB_W, NIB_H, NIB_ANGLE = (138, 96, 32) if BOLD else (96, 64, 32)
 
 # Pen paths, 100 = cap height. l: straight strokes, s: smooth stroke, o: smooth closed stroke
@@ -259,14 +260,15 @@ glyphs = {".notdef": TTGlyphPen(None).glyph(), "space": TTGlyphPen(None).glyph()
 fb = FontBuilder(1000, isTTF=True); fb.setupGlyphOrder(order); fb.setupCharacterMap(cmap); fb.setupGlyf(glyphs)
 adv.update({".notdef": 400, "space": 330})
 fb.setupHorizontalMetrics({g: (adv[g], getattr(glyphs[g], "xMin", 0) or 0) for g in order})
-fb.setupHorizontalHeader(ascent=930, descent=-230)
-fb.setupNameTable({"familyName": NAME, "styleName": STYLE, "uniqueFontIdentifier": f"0.2;WalrusManga-{STYLE}",
-    "fullName": f"{NAME} {STYLE}", "psName": f"WalrusManga-{STYLE}", "version": "Version 0.200",
+fb.setupHorizontalHeader(ascent=930, descent=-230, caretSlopeRise=1000, caretSlopeRun=round(1000*SLANT))
+STYLE_NAME = "Bold Italic" if BOLD and ITALIC else STYLE
+fb.setupNameTable({"familyName": NAME, "styleName": STYLE_NAME, "uniqueFontIdentifier": f"0.3;WalrusManga-{STYLE}",
+    "fullName": f"{NAME} {STYLE_NAME}", "psName": f"WalrusManga-{STYLE}", "version": "Version 0.300",
     "copyright": "Copyright 2026 The Walrus Manga Project Authors (https://github.com/alexrayu/walrus-manga)",
     "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
     "licenseInfoURL": "https://openfontlicense.org"})
 fb.setupOS2(sTypoAscender=930, sTypoDescender=-230, usWinAscent=1000, usWinDescent=260, sCapHeight=700, sxHeight=700, fsType=0,
-    usWeightClass=700 if BOLD else 400, fsSelection=0x20 if BOLD else 0x40)
-fb.font["head"].macStyle, fb.font["head"].fontRevision = int(BOLD), .2
-fb.setupPost(); addOpenTypeFeaturesFromString(fb.font, fea); fb.save(OUT)
+    usWeightClass=700 if BOLD else 400, fsSelection=(0x20*BOLD | 0x01*ITALIC) or 0x40)
+fb.font["head"].macStyle, fb.font["head"].fontRevision = BOLD | ITALIC << 1, .3
+fb.setupPost(italicAngle=-ANGLE); addOpenTypeFeaturesFromString(fb.font, fea); fb.save(OUT)
 print(len(order), "glyphs", len(pairs), "kerning pairs")

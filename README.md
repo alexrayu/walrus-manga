@@ -1,6 +1,6 @@
 # Walrus Manga
 
-An open lettering font for manga and comics, in Regular and Bold.
+An open lettering font for manga and comics, in Regular, Italic, Bold and Bold Italic.
 
 ![Sample](docs/sample.png)
 
@@ -20,13 +20,14 @@ Download the `.ttf` files from [fonts](fonts) and open them, or add them in your
 
 ## Build
 
-The letters are pen paths in `sources/build.py`. A slanted nib is moved along them to make the outlines.
+The letters are pen paths in `sources/build.py`. A pen nib, held at an angle, is moved along them to make the outlines.
 
 ```sh
 pip install -r sources/requirements.txt
-python sources/build.py Regular fonts/WalrusManga-Regular.ttf
-python sources/build.py Bold fonts/WalrusManga-Bold.ttf
-python sources/proof.py fonts/WalrusManga-Regular.ttf fonts/WalrusManga-Bold.ttf docs/sample.png
+for style in Regular Italic Bold BoldItalic; do
+  python sources/build.py $style fonts/WalrusManga-$style.ttf
+done
+python sources/proof.py fonts docs/sample.png
 ```
 
 Made with [Claude Code](https://claude.com/claude-code).
