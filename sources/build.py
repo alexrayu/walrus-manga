@@ -75,10 +75,10 @@ G = {
 "ampersand": "s 54,3 32,40 12,74 20,99 36,90 30,66 6,34 10,5 30,2 52,38",
 "ellipsis": "d 5,3|d 41,4|d 77,3",
 }
-MARKS = {"acute": "l 12,136 0,117", "grave": "l 0,136 11,118", "circumflex": "l 0,118 13,134|l 13,134 25,118",
-"tilde": "s 0,120 9,130 19,122 30,131", "dieresis": "d 0,125|d 22,126", "caron": "l 0,134 12,118|l 12,118 25,135",
+MARKS = {"acute": "l 12,136 0,117", "grave": "l 0,136 11,118", "circumflex": "l 0,119 17,141|l 17,141 33,119",
+"tilde": "s 0,120 9,130 19,122 30,131", "dieresis": "d 0,125|d 22,126", "caron": "l 0,141 16,119|l 16,119 33,142",
 "ring": "o 9,136 1,127 9,117 18,127", "cedilla": "s 8,-6 14,-17 0,-24", "ogonek": "s 8,-4 0,-16 13,-22",
-"dot": "d 0,125", "breve": "s 0,133 11,119 25,134", "double": "l 11,136 2,118|l 38,136 29,118", "macron": "l 0,125 26,127", "comma": "l 9,-14 3,-28"}
+"dot": "d 0,125", "breve": "s 0,139 5,124 16,118 28,124 34,140", "double": "l 11,136 2,118|l 38,136 29,118", "macron": "l 0,125 26,127", "comma": "l 9,-14 3,-28"}
 ACCENTED = {"acute": "ÁÉÍÓÚÝĆŃŚŹĹŔЌЃ", "grave": "ÀÈÌÒÙ", "circumflex": "ÂÊÎÔÛ", "tilde": "ÃÑÕ", "dieresis": "ÄËÏÖÜŸЁЇ",
 "caron": "ČĎĚŇŘŠŤŽĽǦ", "ring": "ÅŮ", "cedilla": "ÇŞŢĢĶĻŅ", "ogonek": "ĄĘĮŲ", "dot": "ŻİĖĠ", "breve": "ĂĞŬЙЎ", "double": "ŐŰ", "macron": "ĀĒĪŌŪ", "comma": "ȘȚ"}
 PUNCT = {"period": ".", "comma": ",", "colon": ":", "semicolon": ";", "exclam": "!", "question": "?", "quotesingle": "'",
@@ -130,7 +130,7 @@ def nib(scale):
     return np.stack([x*math.cos(r)-y*math.sin(r), x*math.sin(r)+y*math.cos(r)], 1)
 
 WIDTH = {"I": 1, "M": 1.2, "W": 1.17, "J": 1.15, "Æ": 1.15, "Œ": 1.15, "Ж": 1.32, "Ш": 1.32, "Щ": 1.32, "Ю": 1.25, "Ф": 1.25, "Ы": 1.32, "I.serif": 1.05}
-def ink(spec, warp=None, wide=1):
+def ink(spec, warp=None, wide=1, pen=1):
     parts = []
     for stroke in spec.split("|"):
         kind, *pts = stroke.split()
@@ -148,7 +148,7 @@ def ink(spec, warp=None, wide=1):
             path = spline(pts, kind == "o"); t = np.linspace(0, 1, len(path))
             width = np.full(len(path), .97) if kind == "o" else 1.02-.13*t
         xy = [np.array([q[0]*CAP + q[1]*CAP*SLANT, q[1]*CAP + BASE]) for q in path]
-        nibs = [q + nib(w) for q, w in zip(xy, width)]
+        nibs = [q + nib(w*pen) for q, w in zip(xy, width)]
         parts += [MultiPoint(np.vstack(two)).convex_hull for two in zip(nibs, nibs[1:])]
     return unary_union(parts).buffer(2).buffer(-2).simplify(.7)
 
@@ -177,11 +177,13 @@ for i, g in enumerate(DIGITS): cmap[48+i] = g
 import unicodedata
 bases = {}
 for mark, chars in ACCENTED.items():
+    # a full pen fills the angle of these marks
+    pen = (.56 if BOLD else .7) if mark in ("caron", "circumflex", "breve") else 1
     for c in chars:
         base = unicodedata.normalize("NFD", c)[0]
         base = SAME.get(base, base) if base not in EXTRA else "uni%04X" % ord(base)
         for suffix, code in (("", ord(c)), (".alt", {"Ÿ": 0xFF, "İ": None}.get(c, ord(c.lower()[0])))):
-            b, m = shapes[base+suffix], ink(MARKS[mark])
+            b, m = shapes[base+suffix], ink(MARKS[mark], pen=pen)
             low = mark in ("cedilla", "ogonek", "comma")
             # center over the slanted axis of the letter, close to its top
             bx = b.bounds; mx = m.bounds; cx = (bx[0]+bx[2])/2 + (SLANT*430 if not low else -SLANT*350)
@@ -262,13 +264,13 @@ adv.update({".notdef": 400, "space": 330})
 fb.setupHorizontalMetrics({g: (adv[g], getattr(glyphs[g], "xMin", 0) or 0) for g in order})
 fb.setupHorizontalHeader(ascent=930, descent=-230, caretSlopeRise=1000, caretSlopeRun=round(1000*SLANT))
 STYLE_NAME = "Bold Italic" if BOLD and ITALIC else STYLE
-fb.setupNameTable({"familyName": NAME, "styleName": STYLE_NAME, "uniqueFontIdentifier": f"0.3;WalrusManga-{STYLE}",
-    "fullName": f"{NAME} {STYLE_NAME}", "psName": f"WalrusManga-{STYLE}", "version": "Version 0.300",
+fb.setupNameTable({"familyName": NAME, "styleName": STYLE_NAME, "uniqueFontIdentifier": f"0.4;WalrusManga-{STYLE}",
+    "fullName": f"{NAME} {STYLE_NAME}", "psName": f"WalrusManga-{STYLE}", "version": "Version 0.400",
     "copyright": "Copyright 2026 The Walrus Manga Project Authors (https://github.com/alexrayu/walrus-manga)",
     "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
     "licenseInfoURL": "https://openfontlicense.org"})
 fb.setupOS2(sTypoAscender=930, sTypoDescender=-230, usWinAscent=1000, usWinDescent=260, sCapHeight=700, sxHeight=700, fsType=0,
     usWeightClass=700 if BOLD else 400, fsSelection=(0x20*BOLD | 0x01*ITALIC) or 0x40)
-fb.font["head"].macStyle, fb.font["head"].fontRevision = BOLD | ITALIC << 1, .3
+fb.font["head"].macStyle, fb.font["head"].fontRevision = BOLD | ITALIC << 1, .4
 fb.setupPost(italicAngle=-ANGLE); addOpenTypeFeaturesFromString(fb.font, fea); fb.save(OUT)
 print(len(order), "glyphs", len(pairs), "kerning pairs")
