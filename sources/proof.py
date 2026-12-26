@@ -1,4 +1,4 @@
-"""Renders the sample sheet: proof.py <folder with the fonts> <out.png>"""
+"""Renders the sample sheet: proof.py <folder with the fonts> <out.png> [Compact]"""
 import sys, uharfbuzz as hb
 from PIL import Image, ImageDraw, ImageFont
 S = 3
@@ -26,7 +26,7 @@ class Font:
             for r in sorted(rings, key=lambda r: -abs(area(r))):
                 d.polygon([(x+(p.x_offset+q[0])*k, y-(p.y_offset+q[1])*k) for q in r], fill="black" if area(r)*big > 0 else "white")
             x += p.x_advance*k
-regular, italic, bold, bold_italic = (Font(f"{sys.argv[1]}/WalrusManga-{s}.ttf") for s in ("Regular", "Italic", "Bold", "BoldItalic"))
+regular, italic, bold, bold_italic = (Font(f"{sys.argv[1]}/WalrusManga{''.join(sys.argv[3:])}-{s}.ttf") for s in ("Regular", "Italic", "Bold", "BoldItalic"))
 BALLOONS = [(regular, ["WAIT...", "I KNOW THAT", "VOICE! YOU'RE", "SUPPOSED TO", "BE DEAD?!"]), (italic, ["IF I'M RIGHT,", "THE WHOLE CITY", "WILL BE GONE", "BY MIDNIGHT."]),
             (bold, ["NOOOO!", "GET BACK", "HERE!!"]), (regular, ["¿QUÉ HACES", "AQUÍ, NIÑO?", "¡CORRE!"]), (regular, ["ПОДОЖДИ...", "Я ЗНАЮ ЭТОТ", "ГОЛОС! ТЫ ЖЕ", "ДОЛЖЕН БЫТЬ", "МЁРТВ?!"]),
             (regular, ["ȘI ACUM? ÎNȚELEGI", "CE-AI FĂCUT?", "ŻÓŁĆ, ŐRÜLT,", "ČÍŽEK, GRÖẞE"])]

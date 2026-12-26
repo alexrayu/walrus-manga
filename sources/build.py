@@ -1,19 +1,30 @@
-"""Builds Walrus Manga from pen paths: build.py <Regular|Italic|Bold|BoldItalic> <out.ttf>"""
+"""Builds Walrus Manga from pen paths: build.py <Regular|Italic|Bold|BoldItalic> <out.ttf> [Compact]"""
 import sys, math, random
 import numpy as np
 from shapely.geometry import MultiPoint, Polygon, box
 from shapely.ops import unary_union
-from shapely import affinity
+from shapely import affinity, distance
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 
-NAME, STYLE, OUT = "Walrus Manga", sys.argv[1], sys.argv[2]
+STYLE, OUT, COMPACT = sys.argv[1], sys.argv[2], sys.argv[3:] == ["Compact"]
+NAME = "Walrus Manga Compact" if COMPACT else "Walrus Manga"
+PS_NAME = f"{NAME.replace(' ', '')}-{STYLE}"
 BOLD, ITALIC = STYLE.startswith("Bold"), STYLE.endswith("Italic")
 CAP, BASE = 6.25, 38          # skeleton unit, height of the pen center on the baseline
-ANGLE = 9 if ITALIC else 0
+ANGLE = 9*ITALIC + 3*COMPACT
 SLANT = math.tan(math.radians(ANGLE))
 NIB_W, NIB_H, NIB_ANGLE = (148, 102, 32) if BOLD else (108, 74, 32)
+FINE = 1                      # keeps lighter pens equally light in both families
+SIDE, WHITE, MIN_GAP, SPACE = 58, 132, 84, 300
+ASCENT, DESCENT = 930, -230
+if COMPACT:
+    FINE = NIB_W
+    NIB_W, NIB_H, NIB_ANGLE = (168, 98, 28) if BOLD else (132, 70, 28)
+    FINE /= NIB_W
+    SIDE, WHITE, MIN_GAP, SPACE = 40, 98, 56, 260
+    ASCENT, DESCENT = 850, -210
 
 # Pen paths, 100 = cap height. l: straight strokes, s: smooth stroke, o: smooth closed stroke
 G = {
@@ -90,6 +101,28 @@ ALT = {
 "T": "l 0,100 54,98|l 25,99 28,0",
 "И": "l 5,99 7,0|l 6,3 48,101|l 47,100 48,1",
 }
+# Compact: blunter, more angular forms of the letters that set its look
+if COMPACT:
+    G.update({
+    "E": "l 5,100 4,1|l 4,97 44,102|l 5,50 37,55|l 4,1 46,5",
+    "G": "s 50,88 34,101 14,84 4,44 14,6 34,0 50,12|l 51,10 51,44|l 30,43 60,46",
+    "K": "l 6,100 5,0|l 50,102 8,42|l 16,50 56,0",
+    "M": "l 2,0 10,101|l 10,99 32,32|l 32,32 57,102|l 57,101 64,-1",
+    "R": "l 7,100 5,-1|s 1,96 32,101 46,86 38,62 8,46|l 18,48 56,0",
+    "S": "s 46,90 30,101 12,88 14,68 40,46 44,22 28,1 0,9",
+    "W": "l 2,101 15,0|l 15,0 37,68|l 37,68 52,0|l 52,0 78,103",
+    "Y": "l 1,101 28,46|l 56,103 16,-2",
+    })
+    ALT.update({
+    "E": "l 6,102 6,0|l 4,99 46,101|l 6,45 40,51|l 5,2 44,4",
+    "G": "s 47,92 29,101 10,78 4,40 18,4 37,1 51,15|l 51,13 50,48|l 34,46 59,47",
+    "K": "l 5,102 7,-1|l 47,100 8,47|l 19,55 52,1",
+    "M": "l 0,0 11,100|l 11,99 35,28|l 35,28 56,101|l 55,100 66,1",
+    "R": "l 6,102 6,0|s 0,94 30,102 44,80 34,57 8,42|l 15,45 53,1",
+    "S": "s 44,94 24,100 9,80 18,62 40,44 45,22 26,0 0,12",
+    "W": "l 0,99 18,1|l 18,1 39,72|l 39,72 55,1|l 55,1 76,102",
+    "Y": "l 3,100 26,43|l 54,102 20,-1",
+    })
 MARKS = {"acute": "l 12,136 0,117", "grave": "l 0,136 11,118", "circumflex": "l 0,119 17,141|l 17,141 33,119",
 "tilde": "s 0,120 9,130 19,122 30,131", "dieresis": "d 0,127|d 27,128", "caron": "l 0,141 16,119|l 16,119 33,142",
 "ring": "o 11,143 -2,130 11,117 24,130", "cedilla": "s 8,-6 14,-17 0,-24", "ogonek": "s 8,-4 0,-16 13,-22",
@@ -149,7 +182,7 @@ def nib(scale):
     return np.stack([x*math.cos(r)-y*math.sin(r), x*math.sin(r)+y*math.cos(r)], 1)
 
 WIDTH = {"I": 1, "M": 1.2, "W": 1.17, "J": 1.15, "Æ": 1.15, "Œ": 1.15, "Ж": 1.32, "Ш": 1.32, "Щ": 1.32, "Ю": 1.25, "Ф": 1.25, "Ы": 1.32, "Љ": 1.3, "Њ": 1.3, "I.serif": 1.05}
-PEN = {"at": .72, "ampersand": .9}   # lighter pen for signs with small openings
+PEN = {"at": .72*(FINE if BOLD else 1), "ampersand": .9*(FINE if BOLD else 1)}   # lighter pen for signs with small openings
 def ink(spec, warp=None, wide=1, pen=1):
     parts = []
     for stroke in spec.split("|"):
@@ -200,6 +233,7 @@ for mark, chars in ACCENTED.items():
     # a full pen fills the marks or joins them to the letter; the angled ones need the lightest
     light = mark in ("caron", "circumflex", "breve", "ring")
     pen = 1 if mark in ("cedilla", "ogonek", "comma") else (.53 if light else .66) if BOLD else (.64 if light else .82)
+    if pen < 1: pen *= FINE
     for c in chars:
         base = unicodedata.normalize("NFD", c)[0]
         base = SAME.get(base, base) if base not in EXTRA else "uni%04X" % ord(base)
@@ -230,7 +264,7 @@ def profile(shape):
         lo.append(np.nan if cut.is_empty else cut.bounds[0]); hi.append(np.nan if cut.is_empty else cut.bounds[2])
     if np.isnan(lo).all(): lo, hi = [s.bounds[0]]*len(bands), [s.bounds[2]]*len(bands)
     return np.array(lo), np.array(hi)
-DEPTH, SIDE = 95, 58
+DEPTH = 95
 adv, prof, drawn = {}, {}, dict(shapes)
 for g in list(shapes):
     lo, hi = profile(drawn[bases.get(g, g)]); l0, h0 = np.nanmin(lo), np.nanmax(hi)
@@ -249,18 +283,31 @@ root = lambda g: bases.get(g, g)
 def kern(a, b):
     """Even out the white between two glyphs; never closer than a minimum gap."""
     gap = adv[a]-prof[a][1] + prof[b][0]
-    fill = np.nan_to_num(gap, nan=220); k = 132-np.mean(np.minimum(fill, 220))
-    return int(round(max(min(k, 45), (84-np.nanmin(gap)) if not np.isnan(gap).all() else -60, -110)))
+    fill = np.nan_to_num(gap, nan=220); k = WHITE-np.mean(np.minimum(fill, 220))
+    return int(round(max(min(k, 45), (MIN_GAP-np.nanmin(gap)) if not np.isnan(gap).all() else -60, -110)))
 # Accented letters share the kerning class of their base letter
 members = {}
 for g in letters: members.setdefault(root(g), []).append(g)
-pairs, marks = [], ["period", "comma", "exclam", "question", "exclamdbl", "uni2049", "ellipsis", "quoteright", "quotesingle", "hyphen"]
+pairs, classk, marks = [], {}, ["period", "comma", "exclam", "question", "exclamdbl", "uni2049", "ellipsis", "quoteright", "quotesingle", "hyphen"]
 for a in list(members)+["quoteright", "quotesingle", "hyphen"]:
     for b in list(members)+marks:
         k = kern(a, b)
         if b in ("exclam", "question", "exclamdbl", "uni2049"): k = max(k, 0)
         name = lambda g: "[%s]" % " ".join(members.get(g, [g]))
+        classk[a, b] = k if abs(k) > 5 else 0
         if abs(k) > 5: pairs.append(f"  pos {name(a)} {name(b)} {k};")
+# Marks can still come close where the base letters do not: single pairs, placed before the classes
+close = []
+for a in letters:
+    others = np.array([shapes[b] for b in letters])
+    at = np.array([adv[a]+classk[root(a), root(b)] for b in letters], float)
+    space = lambda extra: distance(shapes[a], [affinity.translate(o, x, 0) for o, x in zip(others[near], at[near]+extra)])
+    near = np.array([shapes[a].bounds[2]+16 > x+o.bounds[0] for o, x in zip(others, at)])
+    if not near.any(): continue
+    extra = np.zeros(near.sum())
+    while (tight := space(extra) < 16).any(): extra[tight] += 5
+    close += [f"  pos {a} {letters[i]} {round(at[i]-adv[a]+e)};" for i, e in zip(np.flatnonzero(near), extra) if e]
+pairs = close + pairs
 
 L = [chr(c) for c in range(65, 91)]+[g for g in shapes if g[:3] == "uni" and g+".alt" in shapes]
 allg = [g for g in shapes if g not in SYMBOLS]
@@ -288,17 +335,17 @@ def glyph(shape):
 order = [".notdef", "space"]+list(shapes)
 glyphs = {".notdef": TTGlyphPen(None).glyph(), "space": TTGlyphPen(None).glyph(), **{g: glyph(s) for g, s in shapes.items()}}
 fb = FontBuilder(1000, isTTF=True); fb.setupGlyphOrder(order); fb.setupCharacterMap(cmap); fb.setupGlyf(glyphs)
-adv.update({".notdef": 400, "space": 300})
+adv.update({".notdef": 400, "space": SPACE})
 fb.setupHorizontalMetrics({g: (adv[g], getattr(glyphs[g], "xMin", 0) or 0) for g in order})
-fb.setupHorizontalHeader(ascent=930, descent=-230, caretSlopeRise=1000, caretSlopeRun=round(1000*SLANT))
+fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT, caretSlopeRise=1000, caretSlopeRun=round(1000*SLANT))
 STYLE_NAME = "Bold Italic" if BOLD and ITALIC else STYLE
-fb.setupNameTable({"familyName": NAME, "styleName": STYLE_NAME, "uniqueFontIdentifier": f"0.5;WalrusManga-{STYLE}",
-    "fullName": f"{NAME} {STYLE_NAME}", "psName": f"WalrusManga-{STYLE}", "version": "Version 0.500",
+fb.setupNameTable({"familyName": NAME, "styleName": STYLE_NAME, "uniqueFontIdentifier": f"0.5;{PS_NAME}",
+    "fullName": f"{NAME} {STYLE_NAME}", "psName": PS_NAME, "version": "Version 0.500",
     "copyright": "Copyright 2026 The Walrus Manga Project Authors (https://github.com/alexrayu/walrus-manga)",
     "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
     "licenseInfoURL": "https://openfontlicense.org"})
-fb.setupOS2(sTypoAscender=930, sTypoDescender=-230, usWinAscent=1000, usWinDescent=260, sCapHeight=700, sxHeight=700, fsType=0,
-    usWeightClass=700 if BOLD else 400, fsSelection=(0x20*BOLD | 0x01*ITALIC) or 0x40)
+fb.setupOS2(version=4 if COMPACT else 3, sTypoAscender=ASCENT, sTypoDescender=DESCENT, sTypoLineGap=0, usWinAscent=1000, usWinDescent=260, sCapHeight=700, sxHeight=700, fsType=0,
+    usWeightClass=700 if BOLD else 400, fsSelection=((0x20*BOLD | 0x01*ITALIC) or 0x40) | 0x80*COMPACT)
 fb.font["head"].macStyle, fb.font["head"].fontRevision = BOLD | ITALIC << 1, .5
 fb.setupPost(italicAngle=-ANGLE); addOpenTypeFeaturesFromString(fb.font, fea); fb.save(OUT)
 print(len(order), "glyphs", len(pairs), "kerning pairs")
