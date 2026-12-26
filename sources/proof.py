@@ -30,7 +30,7 @@ regular, italic, bold, bold_italic = (Font(f"{sys.argv[1]}/WalrusManga-{s}.ttf")
 BALLOONS = [(regular, ["WAIT...", "I KNOW THAT", "VOICE! YOU'RE", "SUPPOSED TO", "BE DEAD?!"]), (italic, ["IF I'M RIGHT,", "THE WHOLE CITY", "WILL BE GONE", "BY MIDNIGHT."]),
             (bold, ["NOOOO!", "GET BACK", "HERE!!"]), (regular, ["¿QUÉ HACES", "AQUÍ, NIÑO?", "¡CORRE!"]), (regular, ["ПОДОЖДИ...", "Я ЗНАЮ ЭТОТ", "ГОЛОС! ТЫ ЖЕ", "ДОЛЖЕН БЫТЬ", "МЁРТВ?!"]),
             (regular, ["ȘI ACUM? ÎNȚELEGI", "CE-AI FĂCUT?", "ŻÓŁĆ, ŐRÜLT,", "ČÍŽEK, GRÖẞE"])]
-ROWS = ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЄҐ", "ÀÁÂÃÄÅÆÇÈÉÊËŒØÐÞẞĐŁŐŰȘȚĂĞĄĘŻŮĪ", "0123456789 .,:;!?¿¡'\"-–—…()[]«»“”", "/&*+=<>_|~•·°#%$£€¥@♥♪"]
+ROWS = ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЄҐЂЋЉЊЏ", "ÀÁÂÃÄÅÆÇÈÉÊËŒØÐÞẞĐŁŐŰȘȚĂĞĄĘŻŮĪ", "0123456789 .,:;!?¿¡'\"-–—…()[]«»“”", "/&*+=<>_|~•·°#%$£€¥@♥♪‼⁉"]
 STYLES = ["ITALIC: THE QUICK BROWN FOX 0123 ЖЩЮ", "BOLD: THE QUICK BROWN FOX 0123 ЖЩЮ", "BOLD ITALIC: THE QUICK BROWN FOX 0123 ЖЩЮ"]
 W, H = 400, 270; im = Image.new("RGB", (W*3*S, (H*2+(len(ROWS)+2)*62+140)*S), "white"); d = ImageDraw.Draw(im)
 for i, (f, lines) in enumerate(BALLOONS):

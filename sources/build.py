@@ -1,7 +1,7 @@
 """Builds Walrus Manga from pen paths: build.py <Regular|Italic|Bold|BoldItalic> <out.ttf>"""
 import sys, math, random
 import numpy as np
-from shapely.geometry import MultiPoint, Polygon
+from shapely.geometry import MultiPoint, Polygon, box
 from shapely.ops import unary_union
 from shapely import affinity
 from fontTools.fontBuilder import FontBuilder
@@ -13,7 +13,7 @@ BOLD, ITALIC = STYLE.startswith("Bold"), STYLE.endswith("Italic")
 CAP, BASE = 6.25, 38          # skeleton unit, height of the pen center on the baseline
 ANGLE = 9 if ITALIC else 0
 SLANT = math.tan(math.radians(ANGLE))
-NIB_W, NIB_H, NIB_ANGLE = (138, 96, 32) if BOLD else (96, 64, 32)
+NIB_W, NIB_H, NIB_ANGLE = (148, 102, 32) if BOLD else (108, 74, 32)
 
 # Pen paths, 100 = cap height. l: straight strokes, s: smooth stroke, o: smooth closed stroke
 G = {
@@ -72,12 +72,27 @@ G = {
 "at": "s 50,30 46,66 28,62 24,36 36,26 50,40 60,30 72,46 68,82 44,98 14,80 4,42 18,6 46,-4 66,6",
 "heart": "s 32,2 12,34 2,66 14,86 30,72 34,66|s 34,66 44,88 60,82 60,58 46,26 32,2", "note": "l 26,100 24,14|s 26,100 34,80 48,72 44,54|o 14,20 4,12 12,2 24,10",
 "asterisk": "l 18,102 16,62|l 1,92 34,72|l 34,94 0,71",
-"ampersand": "s 54,3 32,40 12,74 20,99 36,90 30,66 6,34 10,5 30,2 52,38",
+"ampersand": "s 62,1 34,42 13,76 22,100 39,89 32,66 4,36 8,5 34,1 60,40",
 "ellipsis": "d 5,3|d 41,4|d 77,3",
+"exclamdbl": "t 12,102 5,33|d 3,3|t 48,103 41,34|d 39,4", "uni2049": "t 12,102 5,33|d 3,3|s 42,82 57,101 79,91 77,68 60,54 58,33|d 57,3",
+}
+# Second versions drawn by hand for the letters that repeat most; the others are warped by wobble()
+ALT = {
+"A": "l 1,-1 27,102|l 26,100 56,1|l 9,26 50,28",
+"E": "l 6,101 6,1|l 5,98 43,99|l 6,46 43,50|l 5,2 49,6",
+"G": "s 48,91 31,101 12,81 4,43 18,5 37,1 52,14|l 52,12 50,47|l 35,46 58,45",
+"H": "l 5,102 6,-1|l 50,99 51,1|l 5,42 51,49",
+"L": "l 4,102 7,1|l 6,3 42,1",
+"N": "l 6,-1 5,101|l 5,98 49,3|l 49,0 49,100",
+"O": "s 37,99 16,90 4,53 12,10 32,1 53,20 57,60 48,89 31,100",
+"R": "l 6,102 6,0|s 0,94 28,101 45,87 41,63 8,42|l 17,44 52,1",
+"S": "s 45,92 25,101 8,84 14,64 34,52 47,30 36,5 16,0 1,15",
+"T": "l 0,100 54,98|l 25,99 28,0",
+"И": "l 5,99 7,0|l 6,3 48,101|l 47,100 48,1",
 }
 MARKS = {"acute": "l 12,136 0,117", "grave": "l 0,136 11,118", "circumflex": "l 0,119 17,141|l 17,141 33,119",
-"tilde": "s 0,120 9,130 19,122 30,131", "dieresis": "d 0,125|d 22,126", "caron": "l 0,141 16,119|l 16,119 33,142",
-"ring": "o 9,136 1,127 9,117 18,127", "cedilla": "s 8,-6 14,-17 0,-24", "ogonek": "s 8,-4 0,-16 13,-22",
+"tilde": "s 0,120 9,130 19,122 30,131", "dieresis": "d 0,127|d 27,128", "caron": "l 0,141 16,119|l 16,119 33,142",
+"ring": "o 11,143 -2,130 11,117 24,130", "cedilla": "s 8,-6 14,-17 0,-24", "ogonek": "s 8,-4 0,-16 13,-22",
 "dot": "d 0,125", "breve": "s 0,139 5,124 16,118 28,124 34,140", "double": "l 11,136 2,118|l 38,136 29,118", "macron": "l 0,125 26,127", "comma": "l 9,-14 3,-28"}
 ACCENTED = {"acute": "ÁÉÍÓÚÝĆŃŚŹĹŔЌЃ", "grave": "ÀÈÌÒÙ", "circumflex": "ÂÊÎÔÛ", "tilde": "ÃÑÕ", "dieresis": "ÄËÏÖÜŸЁЇ",
 "caron": "ČĎĚŇŘŠŤŽĽǦ", "ring": "ÅŮ", "cedilla": "ÇŞŢĢĶĻŅ", "ogonek": "ĄĘĮŲ", "dot": "ŻİĖĠ", "breve": "ĂĞŬЙЎ", "double": "ŐŰ", "macron": "ĀĒĪŌŪ", "comma": "ȘȚ"}
@@ -86,7 +101,8 @@ PUNCT = {"period": ".", "comma": ",", "colon": ":", "semicolon": ";", "exclam": 
 "emdash": "—", "parenleft": "(", "parenright": ")", "slash": "/", "plus": "+", "equal": "=", "asterisk": "*", "ampersand": "&",
 "ellipsis": "…", "bracketleft": "[", "bracketright": "]", "guillemotleft": "«", "guillemotright": "»", "less": "<", "greater": ">",
 "underscore": "_", "bar": "|", "asciitilde": "~", "bullet": "•", "periodcentered": "·", "degree": "°", "numbersign": "#", "percent": "%",
-"dollar": "$", "sterling": "£", "Euro": "€", "yen": "¥", "at": "@", "heart": "♥", "note": "♪"}
+"dollar": "$", "sterling": "£", "Euro": "€", "yen": "¥", "at": "@", "heart": "♥", "note": "♪",
+"exclamdbl": "‼", "uni2049": "⁉"}
 # Further letters by code point: Latin, then Cyrillic
 EXTRA = {
 "Æ": "l 0,0 38,101|l 38,100 40,1|l 12,33 40,35|l 38,98 74,101|l 39,52 66,55|l 40,1 76,3",
@@ -102,6 +118,9 @@ EXTRA = {
 "Ъ": "l 0,97 18,100|l 18,100 16,1|s 17,55 42,54 56,32 44,6 14,0", "Ы": "l 6,101 5,1|s 5,55 28,54 42,32 32,6 3,0|l 62,102 60,-1", "Ь": "l 6,101 5,1|s 5,55 30,54 46,32 35,6 2,0",
 "Э": "s 3,86 20,100 40,88 49,48 38,8 18,0 0,13|l 18,50 48,52", "Ю": "l 6,101 5,-1|l 5,50 26,51|o 52,100 33,82 26,42 38,3 58,4 74,45 69,86", "Я": "l 46,100 44,-1|s 50,99 22,101 4,82 12,58 45,48|l 28,50 0,-1",
 "Є": "s 50,84 38,99 19,90 5,50 14,8 33,0 52,12|l 6,50 36,52", "Ґ": "l 7,98 5,-1|l 6,97 45,99|l 45,99 47,118",
+"Ђ": "l -1,97 44,100|l 17,98 15,-1|s 16,49 36,58 50,42 46,14 29,-4", "Ћ": "l -1,97 44,100|l 17,98 15,-1|s 16,49 36,58 49,42 48,-1",
+"Љ": "s 18,99 17,50 12,14 -1,2|l 18,98 43,101|l 43,101 42,1|s 42,55 63,54 77,32 67,6 40,0", "Њ": "l 6,100 5,0|l 40,101 39,1|l 5,50 40,53|s 39,54 60,53 74,32 64,6 37,0",
+"Џ": "l 6,101 5,3|l 46,101 45,4|l 5,3 45,5|l 26,4 24,-18",
 }
 SAME = dict(zip("АВЕКМНОРСТУХІЈЅ", "ABEKMHOPCTYXIJS"))
 DIGITS = "zero one two three four five six seven eight nine".split()
@@ -129,7 +148,8 @@ def nib(scale):
     r = math.radians(NIB_ANGLE)
     return np.stack([x*math.cos(r)-y*math.sin(r), x*math.sin(r)+y*math.cos(r)], 1)
 
-WIDTH = {"I": 1, "M": 1.2, "W": 1.17, "J": 1.15, "Æ": 1.15, "Œ": 1.15, "Ж": 1.32, "Ш": 1.32, "Щ": 1.32, "Ю": 1.25, "Ф": 1.25, "Ы": 1.32, "I.serif": 1.05}
+WIDTH = {"I": 1, "M": 1.2, "W": 1.17, "J": 1.15, "Æ": 1.15, "Œ": 1.15, "Ж": 1.32, "Ш": 1.32, "Щ": 1.32, "Ю": 1.25, "Ф": 1.25, "Ы": 1.32, "Љ": 1.3, "Њ": 1.3, "I.serif": 1.05}
+PEN = {"at": .72, "ampersand": .9}   # lighter pen for signs with small openings
 def ink(spec, warp=None, wide=1, pen=1):
     parts = []
     for stroke in spec.split("|"):
@@ -162,23 +182,24 @@ def polys(shape): return list(shape.geoms) if hasattr(shape, "geoms") else [shap
 shapes, cmap = {}, {32: "space", 160: "space"}
 for g, spec in G.items():
     wide = 1.12 if g in DIGITS else 1 if g in PUNCT else WIDTH.get(g, 1.35)
-    shapes[g] = ink(spec, None, wide)
+    shapes[g] = ink(spec, None, wide, PEN.get(g, 1))
     if len(g) == 1:
-        shapes[g+".alt"] = ink(spec, wobble("v2"+g), wide); cmap[ord(g)] = g; cmap[ord(g.lower())] = g+".alt"
+        shapes[g+".alt"] = ink(ALT.get(g, spec), None if g in ALT else wobble("v2"+g), wide); cmap[ord(g)] = g; cmap[ord(g.lower())] = g+".alt"
 for c, spec in EXTRA.items():
     g = "uni%04X" % ord(c); wide = WIDTH.get(c, 1.42)
-    for suffix, code, warp in (("", ord(c), None), (".alt", ord(c.lower()), wobble("v2"+g))):
-        shapes[g+suffix] = ink(spec, warp, wide); cmap[code] = g+suffix
+    for suffix, code, path, warp in (("", ord(c), spec, None), (".alt", ord(c.lower()), ALT.get(c, spec), None if c in ALT else wobble("v2"+g))):
+        shapes[g+suffix] = ink(path, warp, wide); cmap[code] = g+suffix
 for c, latin in SAME.items(): cmap[ord(c)] = latin; cmap[ord(c.lower())] = latin+".alt"
 cmap[0x110], cmap[0x111], cmap[0x131] = "uni00D0", "uni00D0.alt", "I.alt"
 for g, c in PUNCT.items(): cmap[ord(c)] = g
 for i, g in enumerate(DIGITS): cmap[48+i] = g
 
 import unicodedata
-bases = {}
+bases, MARK_GAP = {}, 26
 for mark, chars in ACCENTED.items():
-    # a full pen fills the angle of these marks
-    pen = (.56 if BOLD else .7) if mark in ("caron", "circumflex", "breve") else 1
+    # a full pen fills the marks or joins them to the letter; the angled ones need the lightest
+    light = mark in ("caron", "circumflex", "breve", "ring")
+    pen = 1 if mark in ("cedilla", "ogonek", "comma") else (.53 if light else .66) if BOLD else (.64 if light else .82)
     for c in chars:
         base = unicodedata.normalize("NFD", c)[0]
         base = SAME.get(base, base) if base not in EXTRA else "uni%04X" % ord(base)
@@ -187,13 +208,16 @@ for mark, chars in ACCENTED.items():
             low = mark in ("cedilla", "ogonek", "comma")
             # center over the slanted axis of the letter, close to its top
             bx = b.bounds; mx = m.bounds; cx = (bx[0]+bx[2])/2 + (SLANT*430 if not low else -SLANT*350)
-            if mark == "ogonek": cx = bx[2]-45
+            if mark == "ogonek": cx = b.intersection(box(-999, -999, 3999, BASE+40)).bounds[2]-45
             m = affinity.translate(m, cx-(mx[0]+mx[2])/2, 0)
+            # move a mark that is too close away from the letter, along the slant
+            while mark not in ("cedilla", "ogonek") and m.distance(b) < MARK_GAP:
+                step = -4 if low else 4; m = affinity.translate(m, step*SLANT, step)
             name = "uni%04X" % ord(c) + suffix
             shapes[name] = unary_union([b, m]); bases[name] = base+suffix
             if code: cmap[code] = name
 for suffix, code in (("", 0x141), (".alt", 0x142)):
-    name = "uni0141"+suffix; shapes[name] = unary_union([shapes["L"+suffix], ink("l -9,36 30,60")]); cmap[code] = name; bases[name] = "L"+suffix
+    name = "uni0141"+suffix; shapes[name] = unary_union([shapes["L"+suffix], ink("l -9,36 30,60")]); cmap[code] = name
 for name, code, src in (("exclamdown", 0xA1, "exclam"), ("questiondown", 0xBF, "question")):
     shapes[name] = affinity.translate(affinity.rotate(shapes[src], 180), 0, -120); cmap[code] = name; SYMBOLS.add(name)
 
@@ -213,6 +237,10 @@ for g in list(shapes):
     left = np.nanmean(np.minimum(np.nan_to_num(lo-l0, nan=DEPTH), DEPTH)); right = np.nanmean(np.minimum(np.nan_to_num(h0-hi, nan=DEPTH), DEPTH))
     ls, rs = SIDE-.45*left+8, SIDE-.45*right+8
     if g in SYMBOLS: ls, rs = max(ls, 60), max(rs, 60)
+    if g in bases:
+        # a mark wider than its letter must not reach the mark next to it
+        m0, _, m1, _ = affinity.affine_transform(shapes[g], [1, -SLANT, 0, 1, 0, 0]).bounds
+        ls, rs = max(ls, l0-m0+14), max(rs, m1-h0+14)
     dx = ls-l0; shapes[g] = affinity.translate(shapes[g], dx, 0); adv[g] = round(h0-l0+ls+rs)
     prof[g] = (lo+dx, hi+dx)
 
@@ -226,11 +254,11 @@ def kern(a, b):
 # Accented letters share the kerning class of their base letter
 members = {}
 for g in letters: members.setdefault(root(g), []).append(g)
-pairs, marks = [], ["period", "comma", "exclam", "question", "ellipsis", "quoteright", "quotesingle", "hyphen"]
+pairs, marks = [], ["period", "comma", "exclam", "question", "exclamdbl", "uni2049", "ellipsis", "quoteright", "quotesingle", "hyphen"]
 for a in list(members)+["quoteright", "quotesingle", "hyphen"]:
     for b in list(members)+marks:
         k = kern(a, b)
-        if b in ("exclam", "question"): k = max(k, 0)
+        if b in ("exclam", "question", "exclamdbl", "uni2049"): k = max(k, 0)
         name = lambda g: "[%s]" % " ".join(members.get(g, [g]))
         if abs(k) > 5: pairs.append(f"  pos {name(a)} {name(b)} {k};")
 
@@ -260,17 +288,17 @@ def glyph(shape):
 order = [".notdef", "space"]+list(shapes)
 glyphs = {".notdef": TTGlyphPen(None).glyph(), "space": TTGlyphPen(None).glyph(), **{g: glyph(s) for g, s in shapes.items()}}
 fb = FontBuilder(1000, isTTF=True); fb.setupGlyphOrder(order); fb.setupCharacterMap(cmap); fb.setupGlyf(glyphs)
-adv.update({".notdef": 400, "space": 330})
+adv.update({".notdef": 400, "space": 300})
 fb.setupHorizontalMetrics({g: (adv[g], getattr(glyphs[g], "xMin", 0) or 0) for g in order})
 fb.setupHorizontalHeader(ascent=930, descent=-230, caretSlopeRise=1000, caretSlopeRun=round(1000*SLANT))
 STYLE_NAME = "Bold Italic" if BOLD and ITALIC else STYLE
-fb.setupNameTable({"familyName": NAME, "styleName": STYLE_NAME, "uniqueFontIdentifier": f"0.4;WalrusManga-{STYLE}",
-    "fullName": f"{NAME} {STYLE_NAME}", "psName": f"WalrusManga-{STYLE}", "version": "Version 0.400",
+fb.setupNameTable({"familyName": NAME, "styleName": STYLE_NAME, "uniqueFontIdentifier": f"0.5;WalrusManga-{STYLE}",
+    "fullName": f"{NAME} {STYLE_NAME}", "psName": f"WalrusManga-{STYLE}", "version": "Version 0.500",
     "copyright": "Copyright 2026 The Walrus Manga Project Authors (https://github.com/alexrayu/walrus-manga)",
     "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
     "licenseInfoURL": "https://openfontlicense.org"})
 fb.setupOS2(sTypoAscender=930, sTypoDescender=-230, usWinAscent=1000, usWinDescent=260, sCapHeight=700, sxHeight=700, fsType=0,
     usWeightClass=700 if BOLD else 400, fsSelection=(0x20*BOLD | 0x01*ITALIC) or 0x40)
-fb.font["head"].macStyle, fb.font["head"].fontRevision = BOLD | ITALIC << 1, .4
+fb.font["head"].macStyle, fb.font["head"].fontRevision = BOLD | ITALIC << 1, .5
 fb.setupPost(italicAngle=-ANGLE); addOpenTypeFeaturesFromString(fb.font, fea); fb.save(OUT)
 print(len(order), "glyphs", len(pairs), "kerning pairs")

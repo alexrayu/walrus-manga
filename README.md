@@ -9,7 +9,8 @@ An open lettering font for manga and comics, in Regular, Italic, Bold and Bold I
 - Capitals only, as usual in comic lettering. Capital and small letter keys give two versions of each letter.
 - Repeated letters switch between both versions, so `NOOOO!` does not look stamped.
 - The `I` with bars appears only where it stands alone, as in `I` and `I'M`.
-- Latin with the accents of most European languages, Cyrillic for Russian, Ukrainian, Belarusian and Bulgarian.
+- Latin with the accents of most European languages, Cyrillic for Russian, Ukrainian, Belarusian,
+  Bulgarian, Serbian and Macedonian.
 
 Switching letters and spacing need a program that supports the OpenType features `calt` and `kern`.
 There are no Japanese characters.
