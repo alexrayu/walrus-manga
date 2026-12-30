@@ -1,15 +1,16 @@
-"""Builds Walrus Manga from pen paths: build.py <Regular|Italic|Bold|BoldItalic> <out.ttf> [Compact]"""
+"""Builds Walrus Manga from pen paths: build.py <Regular|Italic|Bold|BoldItalic> <out.ttf> [Compact|Fude|Comic]"""
 import sys, math, random
 import numpy as np
-from shapely.geometry import MultiPoint, Polygon, box
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 from shapely import affinity, distance
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 
-STYLE, OUT, COMPACT = sys.argv[1], sys.argv[2], sys.argv[3:] == ["Compact"]
-NAME = "Walrus Manga Compact" if COMPACT else "Walrus Manga"
+STYLE, OUT, COMPACT, FUDE = sys.argv[1], sys.argv[2], sys.argv[3:] == ["Compact"], sys.argv[3:] == ["Fude"]
+COMIC = sys.argv[3:] == ["Comic"]
+NAME = "Walrus Comic" if COMIC else " ".join(["Walrus Manga"]+sys.argv[3:])
 PS_NAME = f"{NAME.replace(' ', '')}-{STYLE}"
 BOLD, ITALIC = STYLE.startswith("Bold"), STYLE.endswith("Italic")
 CAP, BASE = 6.25, 38          # skeleton unit, height of the pen center on the baseline
@@ -25,6 +26,18 @@ if COMPACT:
     FINE /= NIB_W
     SIDE, WHITE, MIN_GAP, SPACE = 40, 98, 56, 260
     ASCENT, DESCENT = 850, -210
+if FUDE:
+    FINE = NIB_W
+    NIB_W, NIB_H, NIB_ANGLE = (166, 112, 40) if BOLD else (130, 82, 40)
+    FINE /= NIB_W
+    SIDE, WHITE, MIN_GAP, SPACE = 54, 126, 78, 300
+if COMIC:
+    FINE = NIB_W
+    NIB_W, NIB_H, NIB_ANGLE = (172, 110, 38) if BOLD else (124, 77, 38)
+    FINE /= NIB_W
+    SIDE, WHITE, MIN_GAP, SPACE = 54, 128, 62, 330
+    ASCENT, DESCENT = 900, -225
+CORNER = 31                   # Fude: how far a soft corner reaches
 
 # Pen paths, 100 = cap height. l: straight strokes, s: smooth stroke, o: smooth closed stroke
 G = {
@@ -123,6 +136,50 @@ if COMPACT:
     "W": "l 0,99 18,1|l 18,1 39,72|l 39,72 55,1|l 55,1 76,102",
     "Y": "l 3,100 26,43|l 54,102 20,-1",
     })
+# Fude: wide square letters built like kana. b: brush stroke that presses at both ends and in the corners,
+# w: sweep that runs out thin; "~" softens a corner. Horizontals rise a little to the right
+if FUDE:
+    G.update({
+    "A": "w 37,101 0,-1|b 36,100 76,-1|b 15,31 61,35",
+    "B": "b 4,101 4,0|b 0,96 62,100~ 60,54~ 4,50|b 4,51 70,55~ 69,1~ 0,1",
+    "C": "b 66,81 67,100~ 2,96~ 2,2~ 70,6",
+    "D": "b 5,101 5,0|b -1,96 72,100~ 71,2~ 0,1",
+    "E": "b 4,100 4,1|b 3,96 62,101|b 5,49 54,53|b 3,0 66,4",
+    "F": "b 4,100 4,-1|b 3,96 63,101|b 5,47 54,51",
+    "G": "b 67,82 67,100~ 2,96~ 2,2~ 70,4~ 70,46|b 40,44 80,48",
+    "H": "b 4,101 3,-1|b 70,102 70,-2|b 4,48 70,52",
+    "I": "b 4,101 4,-1", "I.serif": "b 3,96 51,100|b 27,99 27,1|b 0,-1 54,3",
+    "J": "b 18,96 68,101|w 50,100 50,1~ 18,1 0,24",
+    "K": "b 4,101 4,-1|w 67,102 7,40|b 24,54 74,-1",
+    "L": "b 4,101 4,1 66,4",
+    "M": "b 3,-1 4,101|b 4,100 44,30|w 84,101 44,30|b 85,102 86,-1",
+    "N": "b 4,-1 4,101|b 4,99 67,2|b 69,102 69,0",
+    "O": "b 42,99 3,95~ 2,2~ 44,1|b 24,97 74,101~ 73,2~ 26,1",
+    "P": "b 4,101 4,-1|b 0,96 68,100~ 67,43~ 5,39",
+    "Q": "b 42,99 3,95~ 2,2~ 44,1|b 24,97 74,101~ 73,2~ 26,1|b 44,28 82,-12",
+    "R": "b 4,101 4,-1|b 0,96 67,100~ 66,46~ 5,42|b 32,43 76,-1",
+    "S": "b 64,82 64,100~ 3,96~ 3,52~ 68,53~ 68,2~ 0,1",
+    "T": "b -2,95 74,101|b 37,98 37,-1",
+    "U": "b 4,101 3,1~ 69,1~ 70,102",
+    "V": "b 0,101 36,0|w 74,103 36,0",
+    "W": "b 0,101 21,1|w 47,82 21,1|b 47,82 71,1|w 96,103 71,1",
+    "X": "w 71,102 0,-1|b 2,101 74,-1",
+    "Y": "b 0,101 36,50|w 74,103 36,50|b 36,52 36,-1",
+    "Z": "b 2,96 67,101|w 67,100 2,2|b 2,0 73,4",
+    "zero": "b 36,99 3,95~ 2,2~ 38,1|b 18,97 60,101~ 59,2~ 20,1",
+    "one": "w 27,101 0,76|b 28,101 28,-1", "two": "b 2,80 3,97~ 59,101~ 58,58 2,2|b 2,0 66,4",
+    "three": "b 2,96 59,101~ 57,54~ 20,51|b 20,52 63,55~ 62,1~ 0,3", "four": "w 44,101 0,30|b 0,29 70,33|b 46,68 46,-1",
+    "five": "b 10,97 60,101|b 10,97 8,54|b 8,54 62,58~ 61,1~ 0,3", "six": "b 56,100 3,95~ 2,2~ 61,3~ 61,56~ 5,52",
+    "seven": "b 0,95 62,101|w 62,100 20,-1", "eight": "b 30,97 5,95~ 5,53~ 56,54~ 56,100~ 26,97|b 26,53 1,52~ 1,1~ 62,2~ 62,56~ 28,53",
+    "nine": "b 57,48 3,46~ 4,96~ 60,100~ 59,2~ 10,0",
+    "question": "b 2,82 3,97~ 54,101~ 53,58~ 27,52 27,33|d 26,3", "uni2049": "t 12,102 5,33|d 3,3|b 46,82 47,97~ 96,101~ 95,58~ 70,52 70,33|d 69,3",
+    "dollar": "b 60,78 60,91~ 3,87~ 3,52~ 63,52~ 63,11~ 0,9|b 34,110 31,-10",
+    })
+    ALT = {
+    "A": "w 40,102 1,0|b 38,101 74,0|b 13,26 63,31", "E": "b 5,102 4,0|b 3,98 58,101|b 5,45 58,50|b 3,1 69,3", "H": "b 5,102 4,0|b 68,100 69,-1|b 4,43 69,48",
+    "N": "b 5,0 4,102|b 4,98 68,0|b 67,101 69,1", "O": "b 42,101 4,97~ 2,2~ 72,3~ 74,99~ 24,96", "R": "b 5,102 4,0|b 0,94 64,101~ 65,49~ 5,44|b 28,45 73,-1",
+    "S": "b 61,85 61,101~ 4,97~ 4,56~ 69,55~ 69,3~ 1,0", "T": "b 0,97 72,100|b 35,99 38,0", "L": "b 5,102 4,2 62,3", "G": "b 65,84 66,101~ 3,97~ 2,2~ 71,3~ 71,50|b 44,47 79,50",
+    "I": "b 5,102 3,0", "M": "b 2,0 4,102|b 4,100 45,35|w 85,102 45,35|b 85,101 87,0"}
 MARKS = {"acute": "l 12,136 0,117", "grave": "l 0,136 11,118", "circumflex": "l 0,119 17,141|l 17,141 33,119",
 "tilde": "s 0,120 9,130 19,122 30,131", "dieresis": "d 0,127|d 27,128", "caron": "l 0,141 16,119|l 16,119 33,142",
 "ring": "o 11,143 -2,130 11,117 24,130", "cedilla": "s 8,-6 14,-17 0,-24", "ogonek": "s 8,-4 0,-16 13,-22",
@@ -155,6 +212,70 @@ EXTRA = {
 "Љ": "s 18,99 17,50 12,14 -1,2|l 18,98 43,101|l 43,101 42,1|s 42,55 63,54 77,32 67,6 40,0", "Њ": "l 6,100 5,0|l 40,101 39,1|l 5,50 40,53|s 39,54 60,53 74,32 64,6 37,0",
 "Џ": "l 6,101 5,3|l 46,101 45,4|l 5,3 45,5|l 26,4 24,-18",
 }
+if FUDE:
+    EXTRA.update({
+    "Æ": "w 45,101 0,-1|b 45,100 45,1|b 18,32 45,35|b 43,97 96,101|b 45,50 86,54|b 44,0 100,4",
+    "Œ": "b 50,99 3,96~ 2,2~ 50,1|b 50,100 50,1|b 48,97 98,101|b 50,50 88,54|b 48,0 102,4",
+    "Ø": G["O"]+"|w 86,108 -8,-8", "ẞ": "b 4,-1 4,97~ 62,101|b 62,100 34,58|b 34,57 68,56~ 67,1~ 24,2", "Ð": G["D"]+"|b -14,48 34,52", "Þ": "b 4,101 4,-1|b 4,76 68,80~ 67,26~ 5,23",
+    "Б": "b 4,100 4,1|b 3,96 62,101|b 4,53 69,56~ 68,1~ 0,1", "Г": "b 4,100 4,-1|b 3,96 63,101", "Ґ": "b 4,100 4,-1|b 3,96 62,100 64,120",
+    "Д": "b 18,97 66,101|w 20,98 8,4|b 66,100 66,4|b -4,2 80,6|b -2,4 -2,-18|b 79,6 79,-17", "Ж": "b 45,101 45,-1|b 2,100 43,50|w 43,51 0,-1|w 88,102 47,50|b 47,51 90,-1",
+    "З": "b 3,96 61,101~ 59,54~ 20,51|b 20,52 67,55~ 66,1~ 0,3", "И": "b 4,101 4,1|w 69,100 4,2|b 71,102 71,-1", "Л": "w 21,98 20,8~ -4,-1|b 19,97 70,101 70,-1", "П": "b 4,99 4,-1|b 2,96 71,101 71,-1",
+    "Ф": "b 49,110 49,-8|b 47,84 3,81~ 3,20~ 51,18|b 47,82 96,86~ 95,20~ 49,18", "Ц": "b 4,101 4,3|b 65,101 65,4|b 2,2 80,5 80,-18", "Ч": "b 4,101 4,48~ 67,51|b 68,102 68,-1",
+    "Ш": "b 4,101 4,3|b 45,101 45,3|b 86,102 86,3|b 2,2 88,5", "Щ": "b 4,101 4,3|b 43,101 43,3|b 82,102 82,3|b 2,2 97,5 97,-18", "Ъ": "b -5,96 21,99|b 21,100 21,1|b 21,53 82,56~ 81,1~ 17,1",
+    "Ы": "b 4,101 4,1|b 4,53 58,56~ 57,1~ 0,1|b 86,102 86,-1", "Ь": "b 4,101 4,1|b 4,53 69,56~ 68,1~ 0,1", "Э": "b 3,82 3,96~ 69,100~ 69,2~ 0,3|b 27,49 69,52", "Ю": "b 4,101 4,-1|b 4,49 34,51|b 70,99 36,95~ 35,2~ 72,1|b 52,97 98,101~ 97,2~ 54,1",
+    "Я": "b 67,101 67,-1|b 71,100 4,96~ 4,48~ 67,47|w 38,47 0,-1", "Є": "b 66,81 67,100~ 2,96~ 2,2~ 70,6|b 4,49 48,52",
+    "Ђ": "b -3,96 58,101|b 20,98 20,-1|b 20,53 73,56~ 71,4~ 44,-8", "Ћ": "b -3,96 58,101|b 20,98 20,-1|b 20,53 73,56~ 72,-1", "Љ": "w 19,98 18,8~ -4,-1|b 17,97 55,100 55,1|b 55,53 104,56~ 103,1~ 51,1",
+    "Њ": "b 4,101 4,-1|b 54,101 54,1|b 4,49 54,52|b 54,53 104,56~ 103,1~ 50,1", "Џ": "b 4,101 4,3|b 68,101 68,4|b 2,2 70,5|b 37,4 37,-18"})
+    ALT.update({"И": "b 5,102 4,0|w 70,101 5,3|b 69,100 72,0"})
+# Comic: wide, round and open, upright, with a quick pen
+def arc(cx, cy, rx, ry, a, b, lean=.05):
+    """Points along an ellipse from angle a to b, leaning a little like a hand-drawn round."""
+    n = max(2, round(abs(b-a)/32)); t = [math.radians(a+(b-a)*i/n) for i in range(n+1)]
+    return [(cx+rx*math.cos(u)+lean*ry*math.sin(u), cy+ry*math.sin(u)) for u in t]
+def pts(p): return " ".join(f"{x:.1f},{y:.1f}" for x, y in p)
+def ring(cx, cy, rx, ry): return "o "+pts(arc(cx, cy, rx, ry, 100, 460)[:-1])
+def bow(*a): return "s "+pts(arc(*a))
+if COMIC:
+    G.update({
+    "A": "l 36,101 0,-1|l 35,100 71,-1|l 13,31 60,35",
+    "B": "l 6,101 4,0|s 5,99 28,101 48,92 49,72 34,57 10,53|s 10,53 38,55 59,42 58,17 36,2 5,1",
+    "C": bow(38, 50, 38, 51, 46, 308), "D": "l 6,101 4,0|s 5,99 32,98 61,82 71,52 61,20 33,3 5,1",
+    "E": "l 6,100 4,1|l 6,99 54,101|l 9,50 46,54|l 4,1 57,4", "F": "l 6,100 4,-1|l 6,99 55,101|l 9,48 46,52",
+    "G": bow(40, 50, 40, 51, 48, 318)+"|l 73,44 71,9|l 44,42 82,46",
+    "H": "l 6,101 4,-1|l 64,102 61,-1|l 9,48 62,53", "I": "l 6,101 4,-1", "I.serif": "l 24,99 23,1|l 2,97 46,101|l 0,0 45,3",
+    "J": "s 44,99 45,52 40,16 22,0 0,15|l 20,97 64,101", "K": "l 6,101 4,-1|l 58,102 7,42|l 21,53 65,-1", "L": "l 6,101 4,2|l 4,2 52,4",
+    "M": "l 2,-1 11,101|l 11,100 41,28|l 41,28 74,102|l 74,101 81,-1", "N": "l 4,-1 6,101|l 6,100 60,1|l 60,1 64,102",
+    "O": ring(41, 50, 41, 51), "P": "l 6,101 4,-1|s 5,99 34,101 57,88 56,62 36,47 6,44",
+    "Q": ring(41, 50, 41, 51)+"|l 48,27 84,-10", "R": "l 6,101 4,-1|s 5,99 32,101 53,88 50,65 32,53 6,50|l 27,51 65,-1",
+    "S": "s 56,87 37,101 13,94 6,76 20,60 44,48 57,28 45,6 21,0 0,12", "T": "l -2,96 66,101|l 34,98 31,-1",
+    "U": "s 5,101 3,52 9,17 31,0 54,14 62,52 64,102", "V": "l 0,101 31,0|l 31,0 67,103",
+    "W": "l 0,101 20,0|l 20,0 45,76|l 45,76 66,0|l 66,0 93,103", "X": "l 2,101 63,-1|l 65,102 0,-1", "Y": "l 0,101 32,49|l 66,103 23,-2", "Z": "l 3,97 59,101|l 59,100 1,1|l 1,1 63,4",
+    "zero": ring(31, 50, 31, 51), "one": "l 1,79 25,101|l 25,101 23,-1", "two": "s 3,79 20,100 46,95 51,70 28,30 1,1|l 1,1 58,4",
+    "three": "s 3,90 26,101 48,88 42,65 17,54|s 17,54 45,52 55,30 40,4 0,8", "four": "l 41,101 0,31|l 0,31 63,35|l 45,67 42,-1",
+    "five": "l 11,99 54,101|l 11,99 7,56|s 7,56 36,62 56,44 48,13 26,0 0,8", "six": "s 48,100 21,80 4,42 13,8 34,0 54,16 51,44 30,56 7,38",
+    "seven": "l 1,97 56,101|s 56,101 33,56 18,-1", "eight": "o 29,54 7,74 14,97 33,101 50,90 47,70 29,54 4,32 7,6 31,0 54,12 51,38",
+    "nine": "s 50,66 35,46 11,50 4,74 16,97 36,100 52,84 50,48 38,20 14,-1", "question": "s 2,83 20,101 45,95 47,72 26,54 23,33|d 21,3", "uni2049": "t 12,102 5,33|d 3,3|s 44,83 62,101 87,95 89,72 68,54 65,33|d 63,3",
+    "dollar": "s 53,80 35,92 12,85 8,69 26,56 48,45 53,26 40,10 18,8 0,19|l 33,109 25,-9",
+    })
+    ALT = {
+    "A": "l 34,102 1,-1|l 33,101 73,0|l 11,27 62,31", "E": "l 5,101 5,0|l 4,98 56,100|l 9,46 48,51|l 5,2 55,5", "G": bow(39, 51, 39, 50, 52, 315)+"|l 71,46 71,10|l 46,45 80,48",
+    "H": "l 5,102 5,0|l 62,100 62,0|l 9,44 62,50", "I": "l 5,102 5,0", "L": "l 5,102 5,2|l 5,2 55,3", "N": "l 5,0 5,102|l 5,100 62,3|l 62,1 63,101",
+    "O": ring(40, 50, 40, 50), "R": "l 5,102 5,0|s 5,99 30,102 52,90 51,68 33,52 6,47|l 25,49 63,0", "S": "s 54,89 34,101 11,92 8,74 24,59 47,46 57,25 42,4 19,0 1,14",
+    "T": "l 0,98 67,100|l 32,99 33,0", "M": "l 3,0 10,102|l 10,100 42,32|l 42,32 73,101|l 73,101 82,0", "C": bow(38, 50, 38, 50, 50, 312),
+    }
+    EXTRA.update({
+    "Æ": "l 43,101 0,-1|l 43,100 43,1|l 17,32 43,35|l 41,98 90,101|l 43,51 80,55|l 43,1 93,4", "Œ": "s 48,99 28,98 9,80 0,50 8,19 27,2 48,2|l 48,100 47,1|l 46,98 94,101|l 47,51 84,55|l 47,1 97,4",
+    "Ø": G["O"]+"|l 78,108 2,-8", "ẞ": "l 4,-1 5,70|s 5,70 13,95 34,101 54,93|l 54,93 32,60|s 32,60 56,48 58,18 42,1 21,5", "Ð": G["D"]+"|l -11,49 34,52", "Þ": "l 6,101 4,-1|s 6,79 38,81 57,66 53,38 32,26 6,25",
+    "Б": "l 6,99 4,1|l 6,99 53,101|s 9,55 36,56 56,40 53,14 31,2 5,1", "Г": "l 6,100 4,-1|l 6,99 54,101", "Ґ": "l 6,100 4,-1|l 6,99 53,99|l 53,99 56,119",
+    "Д": "s 20,99 19,48 6,4|l 20,98 60,101|l 60,101 59,5|l -4,3 74,6|l -3,4 -4,-18|l 73,6 71,-17", "Ж": "l 46,101 44,-1|l 3,100 43,50|l 43,52 0,-1|l 87,102 46,50|l 46,52 90,-1",
+    "З": "s 2,88 26,101 49,88 43,65 17,54|s 17,54 46,52 57,30 41,4 0,9", "И": "l 6,101 4,1|l 4,1 61,99|l 63,102 61,-1", "Л": "s 21,99 20,44 13,10 -2,1|l 21,98 61,101|l 61,101 60,-1", "П": "l 6,99 4,-1|l 6,99 63,101|l 63,101 61,-1",
+    "Ф": "l 48,109 44,-8|"+ring(46, 51, 46, 34), "Ц": "l 6,101 4,3|l 60,101 59,4|l 4,2 71,5|l 71,5 69,-18", "Ч": "s 4,101 3,68 14,50 58,54|l 62,102 60,-1",
+    "Ш": "l 6,101 4,3|l 44,101 43,3|l 84,102 82,3|l 4,2 82,4", "Щ": "l 6,101 4,3|l 43,101 42,3|l 81,102 79,3|l 4,2 92,5|l 92,5 90,-18", "Ъ": "l -5,97 20,100|l 20,100 18,1|s 19,55 52,55 71,37 64,10 42,1 16,1",
+    "Ы": "l 6,101 4,1|s 9,55 34,55 52,38 46,11 28,1 5,1|l 78,102 76,-1", "Ь": "l 6,101 4,1|s 9,55 36,55 56,38 51,11 30,1 5,1", "Э": bow(28, 50, 38, 51, 132, -128)+"|l 22,49 64,52",
+    "Ю": "l 6,101 4,-1|l 9,49 32,51|"+ring(70, 50, 38, 51), "Я": "l 58,101 56,-1|s 62,99 30,101 8,87 10,63 28,51 57,49|l 35,50 0,-1", "Є": G["C"]+"|l 6,49 46,52",
+    "Ђ": "l -3,97 54,101|l 20,98 18,-1|s 19,48 42,58 61,46 60,16 40,-6", "Ћ": "l -3,97 54,101|l 20,98 18,-1|s 19,48 42,58 60,44 60,-1", "Љ": "s 20,99 19,44 12,10 -2,1|l 20,98 54,101|l 54,101 52,1|s 53,55 82,54 98,37 92,10 72,1 50,1",
+    "Њ": "l 6,101 4,-1|l 52,101 50,1|l 9,50 51,53|s 51,55 80,54 96,37 90,10 70,1 48,1", "Џ": "l 6,101 4,3|l 60,101 59,4|l 4,2 59,5|l 33,4 31,-18"})
+    ALT["И"] = "l 5,102 5,0|l 5,3 62,101|l 61,100 62,0"
 SAME = dict(zip("АВЕКМНОРСТУХІЈЅ", "ABEKMHOPCTYXIJS"))
 DIGITS = "zero one two three four five six seven eight nine".split()
 SYMBOLS = set(PUNCT) | set(DIGITS)
@@ -173,6 +294,27 @@ def spline(p, closed):
             out.append(L(L(A, B, 0, 2), L(B, C, 1, 3), 1, 2))
     return out + [p[1] if closed else p[-2]]
 
+LIGHT = .87 if BOLD else .84     # width of the stroke between its presses
+def brush(pts, sweep, free=(1, 1)):
+    """Japanese brush stroke: pressed start, lighter run, swelling corners, then a stop or a run-out."""
+    p = [np.array(q[:2], float) for q in pts]; soft = [q[2] for q in pts]; out, corners = [p[0]], []
+    for i in range(1, len(p)-1):
+        a, q, b = p[i-1], p[i], p[i+1]; la, lb = np.linalg.norm(a-q), np.linalg.norm(b-q)
+        if not soft[i]: corners.append(len(out)); out.append(q); continue
+        ra, rb = min(CORNER, la*(.5 if soft[i-1] else .9)), min(CORNER, lb*(.5 if soft[i+1] else .9)); u, v = q+(a-q)/la*ra, q+(b-q)/lb*rb
+        for j, t in enumerate(np.linspace(0, 1, 11)):
+            if j == 5: corners.append(len(out))
+            out.append((1-t)**3*u+3*t*(1-t)**2*(u+(q-u)*.68)+3*t*t*(1-t)*(v+(q-v)*.68)+t**3*v)
+    out.append(p[-1]); path, marks = [out[0]], []
+    for i, (a, b) in enumerate(zip(out, out[1:])):
+        n = max(1, int(np.linalg.norm(b-a)/4)); d = np.array([a[1]-b[1], b[0]-a[0]])*(.012 if n > 5 else 0)
+        path += [a+(b-a)*t/n + d*math.sin(math.pi*t/n) for t in range(1, n+1)]
+        if i+1 in corners: marks.append(len(path)-1)
+    s = np.r_[0, np.cumsum([np.linalg.norm(b-a) for a, b in zip(path, path[1:])])]; L = s[-1]
+    w = LIGHT+(1.1-LIGHT)*free[0]*np.exp(-(s/14)**2)
+    for m in marks: w = np.maximum(w, LIGHT+(1.0-LIGHT)*np.exp(-((s-s[m])/15)**2))
+    return path, (1.08-.72*(s/L)**1.35 if sweep else np.maximum(w, LIGHT+(1.0-LIGHT)*free[1]*np.exp(-((L-s)/10)**2)))
+
 def nib(scale):
     """Rounded rectangle held at the pen angle."""
     a = np.linspace(0, 2*math.pi, 28, endpoint=False)
@@ -185,12 +327,16 @@ WIDTH = {"I": 1, "M": 1.2, "W": 1.17, "J": 1.15, "Æ": 1.15, "Œ": 1.15, "Ж": 1
 PEN = {"at": .72*(FINE if BOLD else 1), "ampersand": .9*(FINE if BOLD else 1)}   # lighter pen for signs with small openings
 def ink(spec, warp=None, wide=1, pen=1):
     parts = []
-    for stroke in spec.split("|"):
+    # an end that runs into another stroke is not pressed, or the join grows a bump
+    raw = [[tuple(map(float, q.strip("~").split(","))) for q in z.split()[1:]] for z in spec.split("|")] if FUDE else []
+    def is_free(i, e): return not any(LineString(o).distance(Point(e)) < 7 and min(math.dist(o[0], e), math.dist(o[-1], e)) > 9 for j, o in enumerate(raw) if j != i and len(o) > 1)
+    for i, stroke in enumerate(spec.split("|")):
         kind, *pts = stroke.split()
-        pts = [tuple(map(float, q.split(","))) for q in pts]
+        soft = [q.endswith("~") for q in pts]; pts = [tuple(map(float, q.strip("~").split(","))) for q in pts]
         pts = [(x*wide, y) for x, y in pts]
         if warp: pts = [warp(*q) for q in pts]
-        if kind == "d":
+        if kind in "bw" or FUDE and kind == "l": path, width = brush([(*q, z) for q, z in zip(pts, soft)], kind == "w", (is_free(i, raw[i][0]), is_free(i, raw[i][-1])))
+        elif kind == "d":
             path, width = [np.array(pts[0]), np.array(pts[0])+(1.2, .8)], [1.22, 1.22]
         elif kind in "lt":
             a, b = map(np.array, pts); n = np.array([a[1]-b[1], b[0]-a[0]])
@@ -210,18 +356,36 @@ def wobble(seed):
     r = random.Random(seed); a = [r.uniform(-1, 1) for _ in range(6)]
     return lambda x, y: (x*(1+.05*a[0]) + 2.2*a[1]*math.sin(y/38+3*a[2]), y + 2.0*a[3]*math.sin(x/19+3*a[4]) + .03*a[5]*(x-25))
 
+# Comic: every letter stands a little differently. lean of the stems, rise of the bars, height on the line, size.
+# Vowels mostly lean against the consonants, because the two usually stand side by side
+DANCE = {"A": (.03, .02, -2, 1.02), "E": (-.035, .035, -1.5, .98), "I": (.06, 0, 1.5, 1.03), "O": (-.03, .02, -2.5, .98), "U": (-.04, .03, 2, .98), "Y": (.02, .01, -3, 1.03),
+"T": (.05, .03, 2.5, 1), "N": (.035, .02, 2, 1.01), "S": (.055, .01, 1.5, 1.03), "R": (.02, .035, -1, 1.02), "H": (.045, .03, 1.5, 1), "L": (-.025, .02, -2, 1.03), "D": (.03, .03, 2, .99),
+"C": (.045, .02, 2, 1), "M": (-.02, .025, 1, .98), "W": (.03, .02, 2, .99), "F": (.045, .03, -2.5, 1.03), "G": (.02, .025, -2, 1.01), "P": (.035, .02, -2.5, 1.02), "B": (.05, .02, 1.5, 1),
+"V": (.03, .01, 1, 1), "K": (.04, .02, -1.5, 1.03), "J": (.045, .02, -2, 1.02), "X": (.02, .02, 1.5, .99), "Q": (-.02, .02, 1.5, .98), "Z": (.03, .03, -1, 1.01)}
+SWING = 1.5                   # how much the letters dance: 0 stands still, above 2 they topple
+def dance(g, second=False, warp=None):
+    if not COMIC or g in PUNCT: return warp
+    r = random.Random("dance"+g); lean, rise, up, size = DANCE.get(g, (r.uniform(-.035, .055), r.uniform(.005, .035), r.uniform(-2.5, 2.5), r.uniform(.98, 1.03)))
+    if g in DIGITS or g == "I.serif": lean, rise, up, size = lean*.6, rise*.5, up*.4, 1
+    if second: lean, rise, up, size = .015-lean*.8, rise*.5, -up, 2-size
+    lean, rise, up, size = lean*SWING, rise*SWING, up*SWING, 1+(size-1)*SWING
+    def move(x, y):
+        if warp: x, y = warp(x, y)
+        return x*size+lean*(y-50), y*size+rise*(x-35)+up
+    return move
+
 def polys(shape): return list(shape.geoms) if hasattr(shape, "geoms") else [shape]
 
 shapes, cmap = {}, {32: "space", 160: "space"}
 for g, spec in G.items():
-    wide = 1.12 if g in DIGITS else 1 if g in PUNCT else WIDTH.get(g, 1.35)
-    shapes[g] = ink(spec, None, wide, PEN.get(g, 1))
+    wide = (1 if g in PUNCT or g[0] == "I" else 1.07) if FUDE else (1 if g in PUNCT or g[0] == "I" else 1.1 if g in DIGITS or g in "MW" else 1.27 if g in "BCES" else 1.2) if COMIC else 1.12 if g in DIGITS else 1 if g in PUNCT else WIDTH.get(g, 1.35)
+    shapes[g] = ink(spec, dance(g), wide, PEN.get(g, 1))
     if len(g) == 1:
-        shapes[g+".alt"] = ink(ALT.get(g, spec), None if g in ALT else wobble("v2"+g), wide); cmap[ord(g)] = g; cmap[ord(g.lower())] = g+".alt"
+        shapes[g+".alt"] = ink(ALT.get(g, spec), dance(g, True, None if g in ALT else wobble("v2"+g)), wide); cmap[ord(g)] = g; cmap[ord(g.lower())] = g+".alt"
 for c, spec in EXTRA.items():
-    g = "uni%04X" % ord(c); wide = WIDTH.get(c, 1.42)
+    g = "uni%04X" % ord(c); wide = 1.05 if FUDE else 1.17 if COMIC else WIDTH.get(c, 1.42)
     for suffix, code, path, warp in (("", ord(c), spec, None), (".alt", ord(c.lower()), ALT.get(c, spec), None if c in ALT else wobble("v2"+g))):
-        shapes[g+suffix] = ink(path, warp, wide); cmap[code] = g+suffix
+        shapes[g+suffix] = ink(path, dance(g, suffix == ".alt", warp), wide); cmap[code] = g+suffix
 for c, latin in SAME.items(): cmap[ord(c)] = latin; cmap[ord(c.lower())] = latin+".alt"
 cmap[0x110], cmap[0x111], cmap[0x131] = "uni00D0", "uni00D0.alt", "I.alt"
 for g, c in PUNCT.items(): cmap[ord(c)] = g
@@ -288,6 +452,37 @@ def kern(a, b):
 # Accented letters share the kerning class of their base letter
 members = {}
 for g in letters: members.setdefault(root(g), []).append(g)
+if COMIC:
+    # Clip Studio Paint ignores kerning. So as much of it as possible moves into the margins of the letters themselves,
+    # fitted over the letter pairs of real text; the kerning below only mends what is left.
+    from collections import Counter
+    from scipy.optimize import lsq_linear
+    from text import TEXT, CYRILLIC
+    names = {c: cmap[ord(c)] for c in set((TEXT+CYRILLIC).upper()) if c.isalpha()}; count = Counter()
+    for t in (TEXT.upper(), CYRILLIC.upper()): count.update((names[x], names[z]) for x, z in zip(t, t[1:]) if x in names and z in names)
+    roots = [g for g in members if g in set(names.values()) or g.split(".")[0] in set(names.values())]; at = {g: i for i, g in enumerate(roots)}; n = len(roots); A, y = [], []
+    for x in roots:
+        for z in roots:
+            w = count[x.split(".")[0], z.split(".")[0]]+.02
+            if w < .1 and x[:3] != z[:3]: continue
+            row = np.zeros(2*n); row[at[x]] = row[n+at[z]] = w**.5; A.append(row); y.append(kern(x, z)*w**.5)
+    for i in range(2*n): row = np.zeros(2*n); row[i] = .4; A.append(row); y.append(-4)
+    fit = lsq_linear(np.array(A), np.array(y), (-46, 25)).x
+    for _ in range(8):      # no pair of real text may come nearer than CLEAR, even without kerning
+        CLEAR = 46; more, want = [], []
+        for x in roots:
+            for z in roots:
+                w = count[x.split(".")[0], z.split(".")[0]]; gap = adv[x]-prof[x][1]+prof[z][0]
+                step = [np.nanmin(adv[x]-prof[x][1]+np.roll(prof[z][0], k)) for k in (-1, 0, 1) if not np.isnan(prof[x][1]+np.roll(prof[z][0], k)).all()]
+                if not w or not step: continue
+                short = CLEAR-(min(step)+fit[at[x]]+fit[n+at[z]])
+                if short > 0: row = np.zeros(2*n); row[at[x]] = row[n+at[z]] = 4; more.append(row); want.append(4*(CLEAR+4-min(step)))
+        if not more: break
+        A += more; y += want; fit = lsq_linear(np.array(A), np.array(y), (-46, 25)).x
+    for g in letters:
+        if root(g) not in at: continue
+        r_, l = round(fit[at[root(g)]]), round(fit[n+at[root(g)]])
+        shapes[g] = affinity.translate(shapes[g], l, 0); adv[g] += l+r_; prof[g] = (prof[g][0]+l, prof[g][1]+l)
 pairs, classk, marks = [], {}, ["period", "comma", "exclam", "question", "exclamdbl", "uni2049", "ellipsis", "quoteright", "quotesingle", "hyphen"]
 for a in list(members)+["quoteright", "quotesingle", "hyphen"]:
     for b in list(members)+marks:
@@ -338,14 +533,15 @@ fb = FontBuilder(1000, isTTF=True); fb.setupGlyphOrder(order); fb.setupCharacter
 adv.update({".notdef": 400, "space": SPACE})
 fb.setupHorizontalMetrics({g: (adv[g], getattr(glyphs[g], "xMin", 0) or 0) for g in order})
 fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT, caretSlopeRise=1000, caretSlopeRun=round(1000*SLANT))
+VERSION = "0.6" if COMIC else "0.5"
 STYLE_NAME = "Bold Italic" if BOLD and ITALIC else STYLE
-fb.setupNameTable({"familyName": NAME, "styleName": STYLE_NAME, "uniqueFontIdentifier": f"0.5;{PS_NAME}",
-    "fullName": f"{NAME} {STYLE_NAME}", "psName": PS_NAME, "version": "Version 0.500",
+fb.setupNameTable({"familyName": NAME, "styleName": STYLE_NAME, "uniqueFontIdentifier": f"{VERSION};{PS_NAME}",
+    "fullName": f"{NAME} {STYLE_NAME}", "psName": PS_NAME, "version": f"Version {VERSION}00",
     "copyright": "Copyright 2026 The Walrus Manga Project Authors (https://github.com/alexrayu/walrus-manga)",
     "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
     "licenseInfoURL": "https://openfontlicense.org"})
 fb.setupOS2(version=4 if COMPACT else 3, sTypoAscender=ASCENT, sTypoDescender=DESCENT, sTypoLineGap=0, usWinAscent=1000, usWinDescent=260, sCapHeight=700, sxHeight=700, fsType=0,
     usWeightClass=700 if BOLD else 400, fsSelection=((0x20*BOLD | 0x01*ITALIC) or 0x40) | 0x80*COMPACT)
-fb.font["head"].macStyle, fb.font["head"].fontRevision = BOLD | ITALIC << 1, .5
+fb.font["head"].macStyle, fb.font["head"].fontRevision = BOLD | ITALIC << 1, float(VERSION)
 fb.setupPost(italicAngle=-ANGLE); addOpenTypeFeaturesFromString(fb.font, fea); fb.save(OUT)
 print(len(order), "glyphs", len(pairs), "kerning pairs")

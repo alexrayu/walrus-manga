@@ -2,10 +2,13 @@
 
 An open lettering font for manga and comics, in Regular, Italic, Bold and Bold Italic.
 Walrus Manga Compact is a second family: heavier and slightly leaning, with tighter letters and lines.
+Walrus Comic is a third family: rounder and wider, with its spacing built into the letters.
 
 ![Sample](docs/sample.png)
 
 ![Sample of Walrus Manga Compact](docs/sample-compact.png)
+
+![Sample of Walrus Comic](docs/sample-comic.png)
 
 ## Features
 
@@ -16,6 +19,7 @@ Walrus Manga Compact is a second family: heavier and slightly leaning, with tigh
   Bulgarian, Serbian and Macedonian.
 
 Switching letters and spacing need a program that supports the OpenType features `calt` and `kern`.
+Walrus Comic needs `kern` less: most of its spacing is in the letters, for programs that ignore it, such as Clip Studio Paint.
 There are no Japanese characters.
 
 ## Install
@@ -31,9 +35,11 @@ pip install -r sources/requirements.txt
 for style in Regular Italic Bold BoldItalic; do
   python sources/build.py $style fonts/WalrusManga-$style.ttf
   python sources/build.py $style fonts/WalrusMangaCompact-$style.ttf Compact
+  python sources/build.py $style fonts/WalrusComic-$style.ttf Comic
 done
 python sources/proof.py fonts docs/sample.png
 python sources/proof.py fonts docs/sample-compact.png Compact
+python sources/proof.py fonts docs/sample-comic.png Comic
 ```
 
 Made with [Claude Code](https://claude.com/claude-code).
